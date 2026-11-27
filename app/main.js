@@ -8,7 +8,10 @@ window.__cdpErrors = [];
 window.addEventListener('error', (e) => window.__cdpErrors.push(String(e.message)));
 window.addEventListener('unhandledrejection', (e) => window.__cdpErrors.push('rejection: ' + String(e.reason)));
 
-import { household, categories, expenses, months, goals, bills, benchmarks } from './data.js';
+import { household, categories, expenses, months, goals, bills, benchmarks, sources } from './data.js';
+import { ump2026, umpSource, compareWithUmp } from './extra-data.js';
+import { split503020, monthsToReach, reachLabel, firstYearTotal, whatIfCut, compareText } from './calc.js';
+import { fmt } from './charts.js';
 import * as views from './views.js';
 
 const KEY = 'dompetkeluarga-v1';
@@ -20,6 +23,9 @@ const seedCats = categories.map((c) => ({ ...c, userAdded: false }));
 const seedExpenses = expenses.map((e, i) => ({ ...e, id: 'e' + (i + 1) }));
 
 function seed() {
+  // Salinan baru setiap kali: bila array/obek aslinya dipakai langsung,
+  // perubahan pengguna (tambah pengeluaran, ubah rencana) akan menempel
+  // pada benihnya dan tombol reset tidak lagi mengembalikan contoh awal.
   return {
     profile: {
       name: household.name,
@@ -27,8 +33,8 @@ function seed() {
       members: household.members,
       income: household.income,
     },
-    cats: seedCats,
-    expenses: seedExpenses,
+    cats: seedCats.map((c) => ({ ...c })),
+    expenses: seedExpenses.map((e) => ({ ...e })),
     goals: goals.map((g) => ({ ...g })),
     bills: Object.fromEntries(bills.map((b) => [b.id, b.paid])),
   };
@@ -79,6 +85,8 @@ function context() {
     bills: bills.map((b) => ({ ...b, paid: store.bills[b.id] ?? b.paid })),
     months,
     benchmarks,
+    ump2026,
+    sources: [...sources, umpSource],
     today: TODAY,
     actualByCat,
     t: { income: store.profile.income, planned, actual, remaining: store.profile.income - actual, saved },
@@ -97,6 +105,7 @@ const routes = [
   { re: /^#\/tujuan$/, view: views.goals },
   { re: /^#\/tagihan$/, view: views.bills },
   { re: /^#\/laporan$/, view: views.reports },
+  { re: /^#\/kalkulator$/, view: views.calculator },
   { re: /^#\/harga$/, view: views.prices },
   { re: /^#\/pengaturan$/, view: views.settings },
 ];
@@ -108,6 +117,7 @@ const titles = {
   '#/tujuan': 'Tujuan Menabung | DompetKeluarga',
   '#/tagihan': 'Tagihan & Jatuh Tempo | DompetKeluarga',
   '#/laporan': 'Laporan & Wawasan | DompetKeluarga',
+  '#/kalkulator': 'Kalkulator Anggaran | DompetKeluarga',
   '#/harga': 'Harga & Acuan | DompetKeluarga',
   '#/pengaturan': 'Profil Rumah Tangga | DompetKeluarga',
 };
@@ -129,6 +139,80 @@ function render() {
 function num(v, fallback = 0) {
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? Math.round(n) : fallback;
+}
+
+function setText(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+
+function rateText(rate) {
+  return String(rate).replace('.', ',');
+}
+
+// Hitung ulang ketiga alat kalkulator dari nilai input yang sedang tampil,
+// tanpa me-render ulang halaman (supaya fokus tidak hilang saat mengetik).
+function refreshCalculator() {
+  const incomeEl = document.getElementById('calc-income');
+  if (!incomeEl) return;
+  const ctx = context();
+  const income = num(incomeEl.value, ctx.household.income);
+  const split = split503020(income);
+  setText('calc-needs-val', fmt(split.needs));
+  setText('calc-wants-val', fmt(split.wants));
+  setText('calc-save-val', fmt(split.savings));
+  setText('calc-compare', compareText(income, ctx.t.actual, ctx.t.saved));
+
+  const goalEl = document.getElementById('calc-goal');
+  const targetEl = document.getElementById('calc-target');
+  const monthlyEl = document.getElementById('calc-monthly');
+  if (goalEl && targetEl && monthlyEl) {
+    const goal = ctx.goals.find((g) => g.id === goalEl.value) || ctx.goals[0];
+    const target = num(targetEl.value, goal.target);
+    const monthly = num(monthlyEl.value, goal.monthly);
+    const months = monthsToReach(target, goal.saved, monthly);
+    if (months === null) {
+      setText('calc-plan-out', 'Isi iuran bulanan lebih dari Rp0 untuk menghitung.');
+    } else if (months === 0) {
+      setText('calc-plan-out', 'Target sudah tercapai.');
+    } else {
+      setText('calc-plan-out', `Tercapai dalam ${months} bulan — sekitar ${reachLabel(months)}.`);
+    }
+    setText(
+      'calc-plan-year',
+      `Dalam 12 bulan pertama terkumpul ${fmt(firstYearTotal(monthly))} lagi; total menjadi ${fmt(goal.saved + firstYearTotal(monthly))} dari target ${fmt(target)}.`,
+    );
+  }
+
+  const catEl = document.getElementById('calc-cat');
+  const cutEl = document.getElementById('calc-cut');
+  if (catEl && cutEl) {
+    const cut = num(cutEl.value, 0);
+    const emergency = ctx.goals.find((g) => g.id === 'darurat') || ctx.goals[0];
+    const r = whatIfCut(income, ctx.t.saved, cut, emergency.target, emergency.saved, emergency.monthly);
+    setText(
+      'calc-cut-out',
+      `Tabungan bulanan naik dari ${fmt(ctx.t.saved)} menjadi ${fmt(r.newSaved)} — tingkat menabung ${rateText(r.newRate)}% dari penghasilan.`,
+    );
+    if (r.faster === null) {
+      setText('calc-cut-eta', 'Dana darurat belum bisa dihitung tanpa iuran bulanan.');
+    } else {
+      setText(
+        'calc-cut-eta',
+        `Dana darurat (${fmt(emergency.saved)} dari ${fmt(emergency.target)}) tercapai ${r.faster} bulan lebih cepat: ${r.monthsAfter} bulan lagi, bukan ${r.monthsNow} bulan.`,
+      );
+    }
+  }
+}
+
+// Perbarui kalimat perbandingan UMP saat provinsi di dropdown berubah.
+function refreshUmp() {
+  const sel = document.getElementById('ump-province');
+  const out = document.getElementById('ump-result');
+  if (!sel || !out) return;
+  const ctx = context();
+  const u = ump2026[num(sel.value, 0)] || ump2026[0];
+  out.textContent = compareWithUmp(ctx.household.income, u.amount, ctx.benchmarks.susenas2026.total).sentence;
 }
 
 app.addEventListener('submit', (ev) => {
@@ -175,6 +259,10 @@ app.addEventListener('submit', (ev) => {
   render();
 });
 
+app.addEventListener('input', (ev) => {
+  if (ev.target.matches('[data-calc]')) refreshCalculator();
+});
+
 app.addEventListener('change', (ev) => {
   const el = ev.target;
   if (el.matches('input[data-plan]')) {
@@ -187,6 +275,18 @@ app.addEventListener('change', (ev) => {
   } else if (el.matches('select[data-filter]')) {
     filter = el.value;
     render();
+  } else if (el.matches('select[data-calc="goal"]')) {
+    const ctx = context();
+    const goal = ctx.goals.find((g) => g.id === el.value) || ctx.goals[0];
+    const targetEl = document.getElementById('calc-target');
+    const monthlyEl = document.getElementById('calc-monthly');
+    if (targetEl) targetEl.value = String(goal.target);
+    if (monthlyEl) monthlyEl.value = String(goal.monthly);
+    refreshCalculator();
+  } else if (el.matches('select[data-calc="cat"]')) {
+    refreshCalculator();
+  } else if (el.matches('select[data-ump]')) {
+    refreshUmp();
   }
 });
 

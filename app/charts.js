@@ -1,6 +1,8 @@
-// Grafik SVG buatan tangan — tanpa pustaka. Empat jenis yang dipakai situs:
-// donat (porsi kategori), batang berkelompok (pemasukan vs pengeluaran),
-// garis (tren tabungan), dan batang horizontal (rencana vs terpakai).
+// Grafik SVG buatan tangan — tanpa pustaka. Empat bentuk yang dipakai situs:
+// donat (porsi tiap kategori), batang berkelompok (pemasukan lawan
+// pengeluaran), garis (tren tabungan bulanan), dan batang horizontal
+// (rencana lawan terpakai per kategori). Semua angka ditulis langsung pada
+// grafiknya dengan huruf yang cukup besar untuk dibaca di tangkapan layar.
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -18,32 +20,32 @@ export function donut(slices, size = 260) {
   const total = slices.reduce((a, s) => a + s.value, 0) || 1;
   const cx = size / 2;
   const cy = size / 2;
-  const r = size / 2 - 14;
-  const ir = r * 0.58;
+  const outer = size / 2 - 12;
+  const inner = outer * 0.58;
   let angle = -Math.PI / 2;
-  let paths = '';
+  let pieces = '';
   for (const s of slices) {
-    const frac = s.value / total;
-    const a0 = angle;
-    const a1 = angle + frac * Math.PI * 2;
-    const large = frac > 0.5 ? 1 : 0;
-    const x0 = cx + r * Math.cos(a0);
-    const y0 = cy + r * Math.sin(a0);
-    const x1 = cx + r * Math.cos(a1);
-    const y1 = cy + r * Math.sin(a1);
-    const xi1 = cx + ir * Math.cos(a1);
-    const yi1 = cy + ir * Math.sin(a1);
-    const xi0 = cx + ir * Math.cos(a0);
-    const yi0 = cy + ir * Math.sin(a0);
-    if (frac >= 0.999) {
-      paths += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.color}" stroke-width="${r - ir}" />`;
-    } else if (frac > 0) {
-      paths += `<path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(1)} ${y1.toFixed(1)} L ${xi1.toFixed(1)} ${yi1.toFixed(1)} A ${ir} ${ir} 0 ${large} 0 ${xi0.toFixed(1)} ${yi0.toFixed(1)} Z" fill="${s.color}" />`;
+    const share = s.value / total;
+    const start = angle;
+    const end = angle + share * Math.PI * 2;
+    const wide = share > 0.5 ? 1 : 0;
+    const ox0 = cx + outer * Math.cos(start);
+    const oy0 = cy + outer * Math.sin(start);
+    const ox1 = cx + outer * Math.cos(end);
+    const oy1 = cy + outer * Math.sin(end);
+    const ix1 = cx + inner * Math.cos(end);
+    const iy1 = cy + inner * Math.sin(end);
+    const ix0 = cx + inner * Math.cos(start);
+    const iy0 = cy + inner * Math.sin(start);
+    if (share >= 0.999) {
+      pieces += `<circle cx="${cx}" cy="${cy}" r="${outer}" fill="none" stroke="${s.color}" stroke-width="${outer - inner}" />`;
+    } else if (share > 0) {
+      pieces += `<path d="M ${ox0.toFixed(1)} ${oy0.toFixed(1)} A ${outer} ${outer} 0 ${wide} 1 ${ox1.toFixed(1)} ${oy1.toFixed(1)} L ${ix1.toFixed(1)} ${iy1.toFixed(1)} A ${inner} ${inner} 0 ${wide} 0 ${ix0.toFixed(1)} ${iy0.toFixed(1)} Z" fill="${s.color}" />`;
     }
-    angle = a1;
+    angle = end;
   }
-  const pct = Math.round((slices[0] ? slices[0].value / total : 0) * 100);
-  return `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="Diagram donat pengeluaran per kategori" class="chart">${paths}<text x="${cx}" y="${cy - 4}" text-anchor="middle" class="donut-big">${pct}%</text><text x="${cx}" y="${cy + 18}" text-anchor="middle" class="donut-small">kategori terbesar</text></svg>`;
+  const biggest = Math.round((slices[0] ? slices[0].value / total : 0) * 100);
+  return `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="Diagram donat pengeluaran per kategori" class="chart">${pieces}<text x="${cx}" y="${cy - 2}" text-anchor="middle" class="donut-big">${biggest}%</text><text x="${cx}" y="${cy + 20}" text-anchor="middle" class="donut-small">terbesar</text></svg>`;
 }
 
 export function legend(slices) {
@@ -56,77 +58,46 @@ export function legend(slices) {
     .join('')}</ul>`;
 }
 
-export function groupBars(groups, labels, colors, width = 640, height = 260) {
-  const max = Math.max(...groups.flatMap((g) => g.values), 1);
-  const padL = 64;
-  const padB = 28;
-  const padT = 14;
-  const innerW = width - padL - 12;
-  const innerH = height - padT - padB;
-  const slot = innerW / labels.length;
-  const bw = Math.min(34, slot / (groups.length + 1));
-  let bars = '';
-  labels.forEach((lab, i) => {
-    const x0 = padL + i * slot + (slot - bw * groups.length) / 2;
-    groups.forEach((g, j) => {
-      const h = (g.values[i] / max) * innerH;
-      bars += `<rect x="${(x0 + j * bw).toFixed(1)}" y="${(padT + innerH - h).toFixed(1)}" width="${bw - 3}" height="${h.toFixed(1)}" fill="${g.color}" rx="3"><title>${esc(g.label)} ${esc(lab)}: ${fmt(g.values[i])}</title></rect>`;
-    });
-    bars += `<text x="${(padL + i * slot + slot / 2).toFixed(1)}" y="${height - 8}" text-anchor="middle" class="axis">${esc(lab)}</text>`;
-  });
-  const grid = [0, 0.5, 1].map((f) => {
-    const y = padT + innerH * (1 - f);
-    return `<line x1="${padL}" y1="${y}" x2="${width - 12}" y2="${y}" class="grid" /><text x="${padL - 8}" y="${y + 4}" text-anchor="end" class="axis">${fmtShort(max * f)}</text>`;
-  }).join('');
-  const keys = groups.map((g) => `<span class="key"><span class="swatch" style="background:${g.color}"></span>${esc(g.label)}</span>`).join('');
-  return `<div class="chart-wrap"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Diagram batang pemasukan dan pengeluaran per bulan" class="chart">${grid}${bars}</svg><div class="keys">${keys}</div></div>`;
-}
-
 export function lineChart(points, labels, width = 640, height = 240) {
-  const max = Math.max(...points, 1);
-  const min = Math.min(...points, 0);
-  const padL = 64;
-  const padB = 28;
-  const padT = 16;
+  const top = Math.max(...points, 1);
+  const bottom = Math.min(...points, 0);
+  const padL = 16;
+  const padB = 26;
+  const padT = 30;
   const innerW = width - padL - 12;
   const innerH = height - padT - padB;
-  const span = max - min || 1;
+  const span = top - bottom || 1;
   const xy = points.map((v, i) => [
     padL + (i / (points.length - 1)) * innerW,
-    padT + innerH * (1 - (v - min) / span),
+    padT + innerH * (1 - (v - bottom) / span),
   ]);
   const path = xy.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
   const area = `${path} L ${xy[xy.length - 1][0].toFixed(1)} ${padT + innerH} L ${xy[0][0].toFixed(1)} ${padT + innerH} Z`;
   const dots = xy
-    .map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" class="dot" /><text x="${p[0].toFixed(1)}" y="${(p[1] + 18).toFixed(1)}" text-anchor="middle" class="axis">${fmtShort(points[i])}</text>`)
+    .map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" class="dot" /><text x="${p[0].toFixed(1)}" y="${(p[1] - 10).toFixed(1)}" text-anchor="middle" class="vlab">${fmtShort(points[i])}</text>`)
     .join('');
   const xlabels = labels.map((l, i) => `<text x="${xy[i][0].toFixed(1)}" y="${height - 8}" text-anchor="middle" class="axis">${esc(l)}</text>`).join('');
   const grid = [0, 0.5, 1].map((f) => {
     const y = padT + innerH * (1 - f);
-    const val = min + span * f;
-    // The top gridline's value is already shown by the highest dot's label,
-    // so its own label is left out to avoid the two texts colliding.
-    const label = f === 1 ? '' : `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" class="axis">${fmtShort(val)}</text>`;
-    return `<line x1="${padL}" y1="${y}" x2="${width - 12}" y2="${y}" class="grid" />${label}`;
+    return `<line x1="${padL}" y1="${y}" x2="${width - 12}" y2="${y}" class="grid" />`;
   }).join('');
   return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Grafik garis tabungan per bulan" class="chart">${grid}<path d="${area}" class="area" /><path d="${path}" class="line" fill="none" />${dots}${xlabels}</svg>`;
 }
 
-export function hbars(rows, width = 640) {
-  const max = Math.max(...rows.flatMap((r) => [r.planned, r.actual]), 1);
-  const rowH = 58;
+export function hbars(rows, width = 640, rowH = 40) {
+  const top = Math.max(...rows.flatMap((r) => [r.planned, r.actual]), 1);
   const height = rows.length * rowH + 8;
-  const labelW = 150;
-  const barW = width - labelW - 90;
+  const labelW = 160;
+  const barW = width - labelW - 96;
   let out = '';
   rows.forEach((r, i) => {
     const y = 8 + i * rowH;
-    const pw = Math.max(2, (r.planned / max) * barW);
-    const aw = Math.max(2, (r.actual / max) * barW);
+    const pw = Math.max(2, (r.planned / top) * barW);
+    const aw = Math.max(2, (r.actual / top) * barW);
     const over = r.actual > r.planned;
-    out += `<text x="0" y="${y + 14}" class="hbar-label">${esc(r.label)}</text>`;
-    out += `<rect x="${labelW}" y="${y}" width="${pw.toFixed(1)}" height="11" rx="3" class="hbar-plan" /><text x="${labelW + pw + 6}" y="${y + 11}" class="axis">${fmtShort(r.planned)}</text>`;
-    out += `<rect x="${labelW}" y="${y + 19}" width="${aw.toFixed(1)}" height="11" rx="3" fill="${over ? '#d9552c' : r.color}" /><text x="${labelW + aw + 6}" y="${y + 30}" class="axis">${fmtShort(r.actual)}</text>`;
+    out += `<rect x="${labelW}" y="${y}" width="${pw.toFixed(1)}" height="10" rx="3" class="hbar-plan" /><text x="${labelW + pw + 6}" y="${y + 9}" class="hbar-val">${fmtShort(r.planned)}</text>`;
+    out += `<rect x="${labelW}" y="${y + 24}" width="${aw.toFixed(1)}" height="10" rx="3" fill="${over ? '#d9552c' : r.color}" /><text x="${labelW + aw + 6}" y="${y + 33}" class="hbar-val">${fmtShort(r.actual)}</text>`;
+    out += `<text x="0" y="${y + 15}" class="hbar-label">${esc(r.label)}</text>`;
   });
   return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Perbandingan rencana dan terpakai per kategori" class="chart">${out}</svg>`;
 }

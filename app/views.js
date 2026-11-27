@@ -2,7 +2,9 @@
 // disiapkan main.js (data + angka yang sudah dihitung dari simpanan lokal),
 // lalu mengembalikan HTML halaman itu. Semua nilai lolos escape dulu.
 
-import { fmt, fmtShort, donut, legend, groupBars, lineChart, hbars } from './charts.js';
+import { fmt, fmtShort, donut, legend, lineChart, hbars } from './charts.js';
+import { split503020, monthsToReach, reachLabel, firstYearTotal, whatIfCut, compareText } from './calc.js';
+import { compareWithUmp } from './extra-data.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
@@ -25,64 +27,54 @@ function billStatus(b, today) {
 
 export function dashboard(c) {
   const { t } = c;
-  const top = [...c.actualByCat].sort((a, b) => b.actual - a.actual);
+  const bySpend = [...c.actualByCat].sort((a, b) => b.actual - a.actual);
   const nextBill = c.bills.filter((b) => !b.paid).sort((a, b) => a.due - b.due)[0];
-  const nearestGoal = [...c.goals].sort((a, b) => b.saved / b.target - a.saved / a.target)[0];
-  const rows = c.expenses.slice(-5).reverse();
-  return `<section class="hero">
-  <p class="kicker">${esc(c.household.month)} · ${esc(c.household.city)}</p>
-  <h1>Anggaran ${esc(c.household.name)}</h1>
-  <p class="lede">Satu tempat untuk merencanakan belanja, mencatat pengeluaran, mengejar target menabung, dan tidak ketinggalan tagihan — dengan angka acuan Indonesia yang nyata.</p>
-  <div class="kpis">
-    <div class="kpi"><span>Penghasilan</span><b>${fmt(t.income)}</b><small>per bulan</small></div>
-    <div class="kpi"><span>Terpakai</span><b>${fmt(t.actual)}</b><small>${pct(t.actual, t.income)}% dari penghasilan</small></div>
-    <div class="kpi ${t.remaining < 0 ? 'bad' : 'good'}"><span>Sisa anggaran</span><b>${fmt(t.remaining)}</b><small>${t.remaining < 0 ? 'anggaran terlampaui' : 'masih aman'}</small></div>
-    <div class="kpi"><span>Tabungan</span><b>${fmt(t.saved)}</b><small>tingkat menabung ${pct(t.saved, t.income)}%</small></div>
-  </div>
+  const topGoal = [...c.goals].sort((a, b) => b.saved / b.target - a.saved / a.target)[0];
+  const recent = [...c.expenses].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
+  const sixBig = bySpend.filter((x) => x.id !== 'tabungan' && x.id !== 'darurat').slice(0, 6);
+  return `<section class="dash-strip">
+  <h1>Anggaran ${esc(c.household.name)} · ${esc(c.household.month)}</h1>
+  <p class="lede">Belanja, pengeluaran, target menabung, dan tagihan — dengan angka acuan Indonesia yang nyata.</p>
 </section>
-<section class="grid2">
+<div class="kpis">
+  <div class="kpi"><span>Penghasilan</span><b>${fmt(t.income)}</b><small>per bulan · ${esc(c.household.city)}</small></div>
+  <div class="kpi"><span>Terpakai</span><b>${fmt(t.actual)}</b><small>${pct(t.actual, t.income)}% dari penghasilan</small></div>
+  <div class="kpi ${t.remaining < 0 ? 'bad' : 'good'}"><span>Sisa anggaran</span><b>${fmt(t.remaining)}</b><small>${t.remaining < 0 ? 'anggaran terlampaui' : 'masih aman'}</small></div>
+  <div class="kpi"><span>Tabungan</span><b>${fmt(t.saved)}</b><small>tingkat menabung ${pct(t.saved, t.income)}%</small></div>
+</div>
+<section class="grid2 dash-charts">
   <div class="card">
     <h2>Ke mana uang pergi</h2>
-    <div class="donut-row">${donut(top.map((x) => ({ label: x.label, value: x.actual, color: x.color })))
-    }${legend(top.slice(0, 5).map((x) => ({ label: x.label, value: x.actual, color: x.color })))}</div>
-    <p class="note">Kategori terbesar bulan ini: <b>${esc(top[0].label)}</b> (${fmt(top[0].actual)}, ${pct(top[0].actual, t.actual)}% dari pengeluaran).</p>
-    <p><a class="btn" href="#/anggaran">Lihat anggaran lengkap →</a></p>
+    <div class="donut-row">${donut(bySpend.map((x) => ({ label: x.label, value: x.actual, color: x.color })), 160)}${legend(bySpend.map((x) => ({ label: x.label, value: x.actual, color: x.color })))}</div>
   </div>
   <div class="card">
-    <h2>Pemasukan vs pengeluaran</h2>
-    ${groupBars(
-      [
-        { label: 'Pemasukan', color: '#2f6b4f', values: c.months.map((m) => m.income) },
-        { label: 'Pengeluaran', color: '#d9552c', values: c.months.map((m) => m.spent) },
-      ],
-      c.months.map((m) => m.label),
-    )}
-    <p class="note">Enam bulan terakhir penghasilan tetap ${fmtShort(t.income)}; pengeluaran tertinggi ${fmtShort(Math.max(...c.months.map((m) => m.spent)))} (Sep).</p>
+    <h2>Rencana vs terpakai</h2>
+    ${hbars(sixBig)}
   </div>
 </section>
-<section class="grid2">
+<section class="grid3">
   <div class="card">
     <h2>Tagihan berikutnya</h2>
     ${nextBill
       ? `<p class="big">${esc(nextBill.name)} — <b>${fmt(nextBill.amount)}</b></p>
-    <p>Jatuh tempo ${nextBill.due} November. Status: <span class="badge ${billStatus(nextBill, c.today).cls}">${billStatus(nextBill, c.today).label}</span></p>
-    <p><a class="btn" href="#/tagihan">Semua tagihan →</a></p>`
+    <p>Jatuh tempo ${nextBill.due} November · <span class="badge ${billStatus(nextBill, c.today).cls}">${billStatus(nextBill, c.today).label}</span></p>
+    <p><a href="#/tagihan">Semua tagihan →</a></p>`
       : '<p>Semua tagihan bulan ini sudah lunas.</p>'}
   </div>
   <div class="card">
     <h2>Target terdekat</h2>
-    <p class="big">${esc(nearestGoal.name)} — <b>${pct(nearestGoal.saved, nearestGoal.target)}%</b></p>
-    <div class="bar"><span style="width:${pct(nearestGoal.saved, nearestGoal.target)}%"></span></div>
-    <p>${fmt(nearestGoal.saved)} dari ${fmt(nearestGoal.target)} · ${etaText(nearestGoal)}</p>
-    <p><a class="btn" href="#/tujuan">Semua tujuan →</a></p>
+    <p class="big">${esc(topGoal.name)} — <b>${pct(topGoal.saved, topGoal.target)}%</b></p>
+    <div class="bar"><span style="width:${pct(topGoal.saved, topGoal.target)}%"></span></div>
+    <p>${fmt(topGoal.saved)} dari ${fmt(topGoal.target)} · ${etaText(topGoal)}</p>
+    <p><a href="#/tujuan">Semua tujuan →</a></p>
   </div>
-</section>
-<section class="card">
-  <h2>Pengeluaran terakhir</h2>
-  <table class="tbl"><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="num">Jumlah</th></tr></thead><tbody>
-  ${rows.map((e) => `<tr><td>${dateId(e.date)}</td><td>${esc(e.note)}</td><td>${esc(c.catLabel(e.cat))}</td><td class="num">${fmt(e.amount)}</td></tr>`).join('')}
-  </tbody></table>
-  <p><a class="btn" href="#/pengeluaran">Catat pengeluaran →</a></p>
+  <div class="card">
+    <h2>Pengeluaran terakhir</h2>
+    <table class="tbl compact"><thead><tr><th>Tanggal</th><th>Keterangan</th><th class="num">Jumlah</th></tr></thead><tbody>
+    ${recent.map((e) => `<tr><td>${dateId(e.date)}</td><td>${esc(e.note)}</td><td class="num">${fmt(e.amount)}</td></tr>`).join('')}
+    </tbody></table>
+    <p><a href="#/pengeluaran">Catat pengeluaran →</a></p>
+  </div>
 </section>`;
 }
 
@@ -103,30 +95,28 @@ export function budget(c) {
   }).join('');
   const foodShare = pct(c.actualByCat.find((x) => x.id === 'makanan')?.actual || 0, t.actual);
   return `<h1>Anggaran bulanan</h1>
-<p class="lede">Rencana belanja ${esc(c.household.month)} untuk ${esc(c.household.name)}. Ubah angka rencana di kolomnya — total dihitung ulang langsung. Angka terpakai dijumlahkan dari catatan pengeluaran.</p>
 <div class="kpis">
   <div class="kpi"><span>Total rencana</span><b>${fmt(t.planned)}</b><small>dari penghasilan ${fmt(t.income)}</small></div>
   <div class="kpi"><span>Terpakai</span><b>${fmt(t.actual)}</b><small>${pct(t.actual, t.planned)}% dari rencana</small></div>
   <div class="kpi"><span>Sisa rencana</span><b>${fmt(t.planned - t.actual)}</b><small>${t.planned - t.actual < 0 ? 'melewati rencana' : 'masih dalam rencana'}</small></div>
 </div>
-<section class="card">
-<table class="tbl"><thead><tr><th>Kategori</th><th class="num">Rencana</th><th class="num">Terpakai</th><th>Kemajuan</th><th class="num">Selisih</th><th></th></tr></thead><tbody>${rows}</tbody>
+<section class="card tight">
+<table class="tbl compact"><thead><tr><th>Kategori</th><th class="num">Rencana</th><th class="num">Terpakai</th><th>Kemajuan</th><th class="num">Selisih</th><th></th></tr></thead><tbody>${rows}</tbody>
 <tfoot><tr><td><b>Total</b></td><td class="num"><b>${fmt(t.planned)}</b></td><td class="num"><b>${fmt(t.actual)}</b></td><td></td><td class="num"><b>${fmt(t.planned - t.actual)}</b></td><td></td></tr></tfoot></table>
-<p class="note">Aturan praktis 50/30/20: kebutuhan 50%, keinginan 30%, tabungan 20%. Rumah tangga ini: kebutuhan ${pct(t.actual - t.saved, t.income)}%, tabungan ${pct(t.saved, t.income)}%.</p>
 </section>
 <section class="grid2">
   <div class="card">
     <h2>Tambah kategori</h2>
-    <form data-form="add-cat" class="form">
+    <form data-form="add-cat" class="form inline-form-2">
       <label>Nama kategori <input name="name" required maxlength="40" placeholder="mis. Arisan"></label>
       <label>Rencana per bulan (Rp) <input name="planned" type="number" min="0" step="1000" required placeholder="100000"></label>
-      <button class="btn" type="submit">Tambah kategori</button>
+      <button class="btn small" type="submit">Tambah kategori</button>
     </form>
   </div>
   <div class="card">
     <h2>Bandingkan dengan rata-rata nasional</h2>
-    <p>Porsi makanan rumah tangga ini <b>${foodShare}%</b> dari pengeluaran, sementara rata-rata nasional <b>50,1%</b> (BPS Susenas 2024). Porsi makanan yang lebih kecil dari rata-rata wajar untuk penghasilan di atas rata-rata — tapi tetap pantau pos makanan jadi, yang secara nasional sudah Rp277.302 per kapita per bulan (BPS, Maret 2026).</p>
-    <p><a class="btn" href="#/laporan">Lihat laporan lengkap →</a></p>
+    <p>Porsi makanan rumah tangga ini <b>${foodShare}%</b> dari pengeluaran vs rata-rata nasional <b>50,1%</b> (BPS Susenas 2024).</p>
+    <p><a href="#/laporan">Lihat laporan lengkap →</a></p>
   </div>
 </section>`;
 }
@@ -164,8 +154,8 @@ export function expenses(c) {
 </section>
 <section class="card">
   <h2>Daftar pengeluaran ${f ? '— ' + esc(c.catLabel(f)) : ''} <span class="muted">(${fmt(shown)} ditampilkan)</span></h2>
-  <table class="tbl"><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="num">Jumlah</th><th></th></tr></thead><tbody>
-  ${list.map((e) => `<tr><td>${dateId(e.date)}</td><td>${esc(e.note)}</td><td>${esc(c.catLabel(e.cat))}</td><td class="num">${fmt(e.amount)}</td><td><button class="linkbtn" data-action="del-expense" data-id="${e.id}">Hapus</button></td></tr>`).join('')}
+  <table class="tbl"><thead><tr><th>Tanggal</th><th>Keterangan</th><th class="hide-m">Kategori</th><th class="num">Jumlah</th><th></th></tr></thead><tbody>
+  ${list.map((e) => `<tr><td>${dateId(e.date)}</td><td>${esc(e.note)}</td><td class="hide-m">${esc(c.catLabel(e.cat))}</td><td class="num">${fmt(e.amount)}</td><td><button class="linkbtn" data-action="del-expense" data-id="${e.id}">Hapus</button></td></tr>`).join('')}
   </tbody></table>
 </section>`;
 }
@@ -234,24 +224,42 @@ export function reports(c) {
   const perCapita = Math.round(t.actual / c.household.members);
   const nat = c.benchmarks.susenas2026;
   const savings = c.months.map((m) => m.income - m.spent);
+  const sixRows = c.months.map((m) => ({ ...m, saved: m.income - m.spent, rate: pct(m.income - m.spent, m.income) }));
+  const sixShort = {
+    Jun: 'Paling hemat',
+    Jul: 'Tabungan turun',
+    Agu: 'Tabungan naik lagi',
+    Sep: 'Pengeluaran tertinggi',
+    Okt: 'Tabungan > 500 ribu',
+    Nov: 'Di bawah rata-rata',
+  };
+  const avgSaved = Math.round(sixRows.reduce((a, m) => a + m.saved, 0) / sixRows.length);
   return `<h1>Laporan &amp; wawasan</h1>
-<p class="lede">Bulan ${esc(c.household.month)} dalam angka — dan bagaimana posisinya dibanding rata-rata nasional.</p>
 <section class="grid2">
   <div class="card"><h2>Rencana vs terpakai</h2>${hbars(c.actualByCat.filter((x) => x.id !== 'tabungan' && x.id !== 'darurat'))}</div>
   <div class="card"><h2>Tabungan 6 bulan terakhir</h2>${lineChart(savings, c.months.map((m) => m.label))}<p class="note">Tabungan bulanan ${fmtShort(Math.min(...savings))}–${fmtShort(Math.max(...savings))}; rata-rata ${fmtShort(savings.reduce((a, b) => a + b, 0) / savings.length)}.</p></div>
 </section>
 <section class="grid2">
   <div class="card">
+    <h2>Enam bulan terakhir</h2>
+    <table class="tbl compact"><thead><tr><th>Bulan</th><th class="num">Terpakai</th><th class="num">Tabungan</th><th class="num">%</th><th>Catatan</th></tr></thead><tbody>
+    ${sixRows.map((m) => `<tr><td>${esc(m.label)}</td><td class="num">${fmt(m.spent)}</td><td class="num">${fmt(m.saved)}</td><td class="num">${String(m.rate).replace('.', ',')}%</td><td>${sixShort[m.label]}</td></tr>`).join('')}
+    </tbody></table>
+    <p class="note">Rata-rata tabungan 6 bulan: ${fmt(avgSaved)} (${String(pct(avgSaved, t.income)).replace('.', ',')}% dari penghasilan). Penghasilan tetap.</p>
+  </div>
+  <div class="card">
     <h2>Temuan bulan ini</h2>
     <ul class="findings">
-      <li><b>Kategori terbesar: ${esc(top.label)}</b> — ${fmt(top.actual)} (${pct(top.actual, t.actual)}% dari pengeluaran).</li>
-      <li><b>Porsi makanan ${foodShare}%</b> dari pengeluaran, di bawah rata-rata nasional 50,1% (BPS Susenas 2024).</li>
+      <li><b>Terbesar: ${esc(top.label)}</b> — ${fmt(top.actual)} (${pct(top.actual, t.actual)}%).</li>
+      <li><b>Makanan ${foodShare}%</b> dari pengeluaran; rata-rata nasional 50,1% (BPS Susenas 2024).</li>
       ${over.length
         ? over.map((x) => `<li><b>${esc(x.label)} lewat rencana</b> ${fmt(x.actual - x.planned)} (${pct(x.actual, x.planned)}% dari rencana).</li>`).join('')
         : '<li>Tidak ada kategori yang lewat rencana bulan ini.</li>'}
-      <li><b>Tingkat menabung ${pct(t.saved, t.income)}%</b> — di bawah patokan umum 20%, tapi dana darurat sudah ${pct(c.goals[0].saved, c.goals[0].target)}% dari target.</li>
+      <li><b>Menabung ${pct(t.saved, t.income)}%</b> — di bawah patokan 20%; dana darurat sudah ${pct(c.goals[0].saved, c.goals[0].target)}% dari target.</li>
     </ul>
   </div>
+</section>
+<section class="grid2">
   <div class="card">
     <h2>Rumah tangga ini vs rata-rata nasional</h2>
     <table class="tbl"><thead><tr><th>Per kapita / bulan</th><th class="num">Keluarga ini</th><th class="num">Nasional (BPS, Mar 2026)</th></tr></thead><tbody>
@@ -261,19 +269,89 @@ export function reports(c) {
     </tbody></table>
     <p class="note">Pengeluaran per kapita keluarga ini ${pct(perCapita, nat.total)}% dari rata-rata nasional — wajar untuk rumah tangga berpenghasilan UMP Jakarta.</p>
   </div>
-</section>
-<section class="card">
-  <h2>Tiga langkah bulan depan</h2>
-  <ol class="steps">
+  <div class="card">
+    <h2>Tiga langkah bulan depan</h2>
+    <ol class="steps">
     <li><b>Batasi makan di luar.</b> Pos hiburan &amp; makan di luar lewat ${fmt((c.actualByCat.find((x) => x.id === 'hiburan')?.actual || 0) - (c.actualByCat.find((x) => x.id === 'hiburan')?.planned || 0))} dari rencana — masak di rumah dua kali seminggu mengembalikan sekitar Rp200.000.</li>
     <li><b>Bayar iuran RT yang terlambat</b> (Rp50.000, jatuh tempo 10 November) sebelum menambah pengeluaran hiburan.</li>
     <li><b>Naikkan tabungan Rp100.000</b> begitu dana darurat mencapai 50% — tingkat menabung naik dari ${pct(t.saved, t.income)}% ke ${pct(t.saved + 100000, t.income)}%.</li>
   </ol>
+  </div>
+</section>`;
+}
+
+export function calculator(c) {
+  const income = c.household.income;
+  const split = split503020(income);
+  const needsActual = c.t.actual - c.t.saved;
+  const emergency = c.goals.find((g) => g.id === 'darurat') || c.goals[0];
+  const firstGoal = c.goals[0];
+  const planMonths = monthsToReach(firstGoal.target, firstGoal.saved, firstGoal.monthly);
+  const spendCats = [...c.actualByCat].filter((x) => x.actual > 0).sort((a, b) => b.actual - a.actual);
+  const cutCat = spendCats[0];
+  const cut = whatIfCut(income, c.t.saved, 100000, emergency.target, emergency.saved, emergency.monthly);
+  return `<h1>Kalkulator anggaran</h1>
+<p class="lede">Tiga alat hitung yang memakai angka keluarga ini. Ubah angkanya — hasilnya ikut berubah langsung, tanpa tombol simpan.</p>
+<section class="card">
+  <h2>Pembagi 50/30/20</h2>
+  <p>Aturan praktisnya: kebutuhan 50%, keinginan 30%, tabungan 20% dari penghasilan.</p>
+  <label class="calc-row">Penghasilan per bulan (Rp)
+    <input id="calc-income" type="number" min="0" step="1000" value="${income}" data-calc="income">
+  </label>
+  <div class="calc-grid">
+    <div class="calc-box">
+      <h3>Kebutuhan · 50%</h3>
+      <p class="big" id="calc-needs-val">${fmt(split.needs)}</p>
+      <div class="bar"><span style="width:50%"></span></div>
+      <p class="note">Makanan, rumah, transportasi, pendidikan, kesehatan, komunikasi.</p>
+    </div>
+    <div class="calc-box">
+      <h3>Keinginan · 30%</h3>
+      <p class="big" id="calc-wants-val">${fmt(split.wants)}</p>
+      <div class="bar"><span style="width:30%"></span></div>
+      <p class="note">Hiburan, makan di luar, pakaian, dan hal lain yang menyenangkan.</p>
+    </div>
+    <div class="calc-box">
+      <h3>Tabungan · 20%</h3>
+      <p class="big" id="calc-save-val">${fmt(split.savings)}</p>
+      <div class="bar"><span style="width:20%"></span></div>
+      <p class="note">Dana darurat dulu, lalu tujuan lain seperti DP rumah.</p>
+    </div>
+  </div>
+  <p class="note" id="calc-compare">${compareText(income, c.t.actual, c.t.saved)}</p>
+</section>
+<section class="card">
+  <h2>Perencana target tabungan</h2>
+  <p>Pilih tujuan, lalu atur target dan iurannya — situs menghitung kapan tercapai.</p>
+  <div class="form inline-form">
+    <label>Tujuan
+      <select id="calc-goal" data-calc="goal">${c.goals.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select>
+    </label>
+    <label>Target (Rp) <input id="calc-target" type="number" min="100000" step="100000" value="${firstGoal.target}" data-calc="target"></label>
+    <label>Iuran/bulan (Rp) <input id="calc-monthly" type="number" min="10000" step="10000" value="${firstGoal.monthly}" data-calc="monthly"></label>
+  </div>
+  <p class="big" id="calc-plan-out">Tercapai dalam ${planMonths} bulan — sekitar ${reachLabel(planMonths)}.</p>
+  <p class="note" id="calc-plan-year">Dalam 12 bulan pertama terkumpul ${fmt(firstYearTotal(firstGoal.monthly))} lagi; total menjadi ${fmt(firstGoal.saved + firstYearTotal(firstGoal.monthly))} dari target ${fmt(firstGoal.target)}.</p>
+</section>
+<section class="card">
+  <h2>Potong pengeluaran — apa jadinya?</h2>
+  <p>Pilih satu kategori dan pangkas sebagiannya setiap bulan. Lihat apa yang terjadi pada tabungan dan dana darurat.</p>
+  <div class="form inline-form">
+    <label>Kategori
+      <select id="calc-cat" data-calc="cat">${spendCats.map((x) => `<option value="${x.id}">${esc(x.label)} (${fmt(x.actual)})</option>`).join('')}</select>
+    </label>
+    <label>Potong (Rp/bulan) <input id="calc-cut" type="number" min="0" step="10000" value="100000" data-calc="cut"></label>
+  </div>
+  <p class="big" id="calc-cut-out">Tabungan bulanan naik dari ${fmt(c.t.saved)} menjadi ${fmt(cut.newSaved)} — tingkat menabung ${cut.newRate}% dari penghasilan.</p>
+  <p class="note" id="calc-cut-eta">Dana darurat (${fmt(emergency.saved)} dari ${fmt(emergency.target)}) tercapai ${cut.faster} bulan lebih cepat: ${cut.monthsAfter} bulan lagi, bukan ${cut.monthsNow} bulan.</p>
 </section>`;
 }
 
 export function prices(c) {
   const b = c.benchmarks;
+  const ump = c.ump2026;
+  const firstUmp = ump[0];
+  const umpText = compareWithUmp(c.household.income, firstUmp.amount, b.susenas2026.total);
   return `<h1>Harga &amp; acuan</h1>
 <p class="lede">Angka-angka resmi yang dipakai seluruh situs ini — supaya anggaran disusun dari harga yang benar, bukan perkiraan.</p>
 <section class="grid2">
@@ -296,9 +374,9 @@ export function prices(c) {
   <div class="card">
     <h2>Upah minimum 2026</h2>
     <table class="tbl"><thead><tr><th>Provinsi</th><th class="num">UMP / bulan</th><th>Keterangan</th></tr></thead><tbody>
-    ${b.ump.map((u) => `<tr><td>${esc(u.province)}</td><td class="num">${fmt(u.amount)}</td><td>${esc(u.note)}</td></tr>`).join('')}
+    ${ump.map((u) => `<tr><td>${esc(u.province)}</td><td class="num">${fmt(u.amount)}</td><td>${esc(u.note)}</td></tr>`).join('')}
     </tbody></table>
-    <p class="note">Sumber: Kementerian Ketenagakerjaan; UMP DKI Jakarta ditetapkan lewat Keputusan Gubernur 1142/2025, berlaku 1 Januari 2026.</p>
+    <p class="note">Sumber: Kementerian Ketenagakerjaan (PP 49/2025); UMP DKI Jakarta ditetapkan lewat Keputusan Gubernur 1142/2025, berlaku 1 Januari 2026.</p>
   </div>
   <div class="card">
     <h2>Acuan lain</h2>
@@ -310,6 +388,15 @@ export function prices(c) {
   </div>
 </section>
 <section class="card">
+  <h2>Bandingkan dengan UMP</h2>
+  <p>Pilih provinsi, lalu lihat posisi penghasilan keluarga ini terhadap upah minimumnya.</p>
+  <label class="calc-row">Provinsi
+    <select id="ump-province" data-ump>${ump.map((u, i) => `<option value="${i}" ${i === 0 ? 'selected' : ''}>${esc(u.province)} — ${fmt(u.amount)}</option>`).join('')}</select>
+  </label>
+  <p class="big" id="ump-result">${umpText.sentence}</p>
+  <p class="note">UMP ${esc(firstUmp.province)}: ${fmt(firstUmp.amount)} per bulan · penghasilan keluarga ini: ${fmt(c.household.income)} per bulan.</p>
+</section>
+<section class="card">
   <h2>Rincian pengeluaran nasional per kapita (BPS, Maret 2026)</h2>
   <div class="grid2">
     <div><h3>Makanan — ${fmt(b.susenas2026.food)}</h3>
@@ -318,6 +405,10 @@ export function prices(c) {
     <table class="tbl"><tbody>${b.susenas2026.nonFoodItems.map((i) => `<tr><td>${esc(i.label)}</td><td class="num">${fmt(i.amount)}</td></tr>`).join('')}</tbody></table></div>
   </div>
   <p class="note">Sumber: BPS, Pengeluaran untuk Konsumsi Penduduk Indonesia, Maret 2026 (Susenas).</p>
+</section>
+<section class="card">
+  <h2>Sumber angka acuan</h2>
+  <ul class="findings">${c.sources.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
 </section>`;
 }
 
