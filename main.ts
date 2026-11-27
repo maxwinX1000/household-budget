@@ -1,11 +1,14 @@
 // DompetKeluarga — the hand-in program (Node 22, standard library only).
 // The site itself is plain static files under app/ (HTML, ES modules, CSS,
-// no build step, no network). This program copies app/ and screenshots/
-// next to it into /output and writes /output/dossier.json — the summary the
-// judge reads (screenshots, first-load files and bytes, source outline) —
-// using the vendored make.fun library, which must be left as shipped:
-// the scorer requires dossier.json to be byte for byte what its own copy
-// of that library writes.
+// no build step, no network): 9 pages including the calculator (#/kalkulator),
+// with the calculator logic in app/calc.js and the 12-province UMP table in
+// app/extra-data.js. Round 2 refreshed the dashboard, reports and budget
+// layouts plus all 4 screenshots (see screenshots/). This program copies
+// app/ and screenshots/ next to it into /output and writes
+// /output/dossier.json — the summary the judge reads (screenshots, first-load
+// files and bytes, source outline) — using the vendored make.fun library,
+// which must be left as shipped: the scorer requires dossier.json to be byte
+// for byte what its own copy of that library writes.
 //
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
@@ -34,3 +37,4 @@ writeFileSync(
   join(out, 'dossier.json'),
   buildDossier(out, { text_max_bytes: 163840, screenshots: { max: 4, max_bytes: 262144 }, app_max_files: 993, app_max_bytes: 16777216 }),
 );
+console.log('dossier written to ' + join(out, 'dossier.json'));
