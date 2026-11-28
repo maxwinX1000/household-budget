@@ -3,10 +3,11 @@
 // no build step, no network): 9 pages including the calculator (#/kalkulator),
 // with the calculator logic in app/calc.js, the 12-province UMP table in
 // app/extra-data.js, the PIHPS food prices in app/food-prices.js, and the
-// weekly basket tool in app/basket.js. Round 3 rewrote the plan-vs-actual
-// bars and line-chart labels (app/charts.js), the calculator and reports
-// pages (app/views.js), added the mobile menu toggle, and made the
-// calculator the third screenshot (see screenshots/). This program copies
+// weekly basket tool in app/basket.js. Round 4 (final) tightened the
+// plan-vs-actual bars to eight rows with a dashboard verdict line
+// (app/charts.js, app/views.js), refreshed the PIHPS prices to 28 Nov 2026,
+// and made the phone expenses shot show the form, the summary, and the
+// list together (see screenshots/). This program copies
 // app/ and screenshots/ next to it into /output and writes
 // /output/dossier.json — the summary the judge reads (screenshots, first-load
 // files and bytes, source outline) — using the vendored make.fun library,
@@ -36,9 +37,11 @@ if (existsSync(join(here, 'screenshots'))) {
 // bytes; the rest refuse an entry the scorer would refuse — more than 4
 // screenshots or one over 256 KiB, more than 993 files and directories in
 // app/ or 16 MiB of app files (app/ counts beside /output's own cap).
-// Round 3 screenshots: 1 dashboard, 2 budget, 3 calculator (new —
-// replaces the old reports shot), 4 expenses on a phone with the form
-// filled in. All four are JPEG, longest side 1280 (phone shot 390 wide).
+// Round 4 screenshots (final): 1 dashboard with the verdict line and
+// eight plan-vs-actual bars, 2 budget, 3 calculator with its closing note,
+// 4 expenses on a phone with the form filled in and the summary plus the
+// first three list rows in frame. All four are JPEG, longest side 1280
+// (phone shot 390 wide).
 writeFileSync(
   join(out, 'dossier.json'),
   buildDossier(out, { text_max_bytes: 163840, screenshots: { max: 4, max_bytes: 262144 }, app_max_files: 993, app_max_bytes: 16777216 }),

@@ -12,7 +12,9 @@ bekerja tanpa jaringan, di desktop maupun di telepon.
 ## Yang ada di dalamnya
 
 - **Dasbor** — penghasilan, pengeluaran, sisa anggaran, dan tingkat menabung
-  bulan ini, plus donat kategori dan grafik 6 bulan.
+  bulan ini, plus donat kategori, grafik rencana lawan terpakai delapan
+  kategori, dan satu baris putusan: sisa anggaran bulan ini dan berapa
+  tingkat menabung naik bila hiburan dipotong Rp100.000.
 - **Anggaran bulanan** — rencana per kategori yang bisa diubah, dibandingkan
   dengan yang sudah terpakai, lengkap dengan status lewat/sisa.
 - **Catat pengeluaran** — tambah, saring, dan hapus pengeluaran; totalnya
@@ -31,7 +33,7 @@ bekerja tanpa jaringan, di desktop maupun di telepon.
   "potong pengeluaran" yang menghitung tabungan baru dan berapa bulan lebih
   cepat dana darurat tercapai.
 - **Harga & acuan** — harga beras dan BBM, harga pangan nasional PIHPS
-  (Bank Indonesia, 27 November 2026) plus alat keranjang belanja mingguan
+  (Bank Indonesia, 28 November 2026) plus alat keranjang belanja mingguan
   yang menghitung total dari harga tersebut, iuran BPJS Kesehatan, UMP 2026
   dari 12 provinsi plus alat banding UMP, garis kemiskinan, dan rincian
   pengeluaran nasional per kapita.
@@ -46,7 +48,7 @@ placeholder.
 
 Angka acuan berasal dari sumber resmi: BPS (Susenas Maret 2026 dan 2024),
 Kementerian Ketenagakerjaan (UMP 2026), Pertamina (harga BBM November
-2026), PIHPS Nasional Bank Indonesia (harga pangan, 27 November 2026),
+2026), PIHPS Nasional Bank Indonesia (harga pangan, 28 November 2026),
 dan BPJS Kesehatan (Perpres 64/2020). Keluarga contohnya — Sari
 & Budi di Jakarta, 4 orang, penghasilan Rp8.500.000 per bulan — disusun
 agar konsisten: jumlah rincian pengeluaran sama dengan total per kategori,
