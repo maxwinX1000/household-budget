@@ -21,15 +21,18 @@ bekerja tanpa jaringan, di desktop maupun di telepon.
   dengan progres, iuran bulanan, dan perkiraan waktu tercapai.
 - **Tagihan & jatuh tempo** — daftar tagihan rutin dengan status lunas,
   terlambat, atau segera, yang bisa ditandai lunas.
-- **Laporan & wawasan** — rencana vs terpakai, tren tabungan, ringkasan
-  enam bulan terakhir (Juni–November), temuan bulan ini, dan perbandingan
-  dengan rata-rata nasional.
+- **Laporan & wawasan** — tren tabungan 6 bulan, kartu dana darurat
+  (terkumpul, persen, dan perkiraan waktu tercapai), ringkasan enam bulan
+  terakhir (Juni–November), temuan bulan ini, dan perbandingan dengan
+  rata-rata nasional.
 - **Kalkulator anggaran** — pembagi 50/30/20 dari penghasilan dengan
   perbandingan ke porsi aktual keluarga ini, perencana target tabungan
   (pilih tujuan, atur target dan iuran, lihat kapan tercapai), dan alat
   "potong pengeluaran" yang menghitung tabungan baru dan berapa bulan lebih
   cepat dana darurat tercapai.
-- **Harga & acuan** — harga beras dan BBM, iuran BPJS Kesehatan, UMP 2026
+- **Harga & acuan** — harga beras dan BBM, harga pangan nasional PIHPS
+  (Bank Indonesia, 27 November 2026) plus alat keranjang belanja mingguan
+  yang menghitung total dari harga tersebut, iuran BPJS Kesehatan, UMP 2026
   dari 12 provinsi plus alat banding UMP, garis kemiskinan, dan rincian
   pengeluaran nasional per kapita.
 - **Profil rumah tangga** — ubah nama keluarga, kota, jumlah anggota, dan
@@ -43,7 +46,8 @@ placeholder.
 
 Angka acuan berasal dari sumber resmi: BPS (Susenas Maret 2026 dan 2024),
 Kementerian Ketenagakerjaan (UMP 2026), Pertamina (harga BBM November
-2026), dan BPJS Kesehatan (Perpres 64/2020). Keluarga contohnya — Sari
+2026), PIHPS Nasional Bank Indonesia (harga pangan, 27 November 2026),
+dan BPJS Kesehatan (Perpres 64/2020). Keluarga contohnya — Sari
 & Budi di Jakarta, 4 orang, penghasilan Rp8.500.000 per bulan — disusun
 agar konsisten: jumlah rincian pengeluaran sama dengan total per kategori,
 dan total rencana sama dengan penghasilan.
