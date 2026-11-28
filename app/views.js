@@ -33,10 +33,14 @@ export function dashboard(c) {
   const nextBill = c.bills.filter((b) => !b.paid).sort((a, b) => a.due - b.due)[0];
   const topGoal = [...c.goals].sort((a, b) => b.saved / b.target - a.saved / a.target)[0];
   const recent = [...c.expenses].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 5);
-  const sixBig = bySpend.filter((x) => x.id !== 'tabungan' && x.id !== 'darurat').slice(0, 6);
+  const eightBig = bySpend.filter((x) => x.id !== 'tabungan' && x.id !== 'darurat').slice(0, 8);
+  const saveRate = String(pct(c.t.saved, c.t.income)).replace('.', ',');
+  const saveRateAfterCut = String(pct(c.t.saved + 100000, c.t.income)).replace('.', ',');
+  const tabPlan = c.actualByCat.find((x) => x.id === 'tabungan');
+  const darAct = c.actualByCat.find((x) => x.id === 'darurat');
   return `<section class="dash-strip">
   <h1>Anggaran ${esc(c.household.name)} · ${esc(c.household.month)}</h1>
-  <p class="lede">Belanja, pengeluaran, target menabung, dan tagihan — dengan angka acuan Indonesia yang nyata.</p>
+  <p class="verdict">November: sisa ${fmt(c.t.remaining)} dari rencana, tapi tabungan baru ${saveRate}% — potong Rp100.000/bulan dari hiburan dan tingkat menabung naik ke ${saveRateAfterCut}%.</p>
 </section>
 <div class="kpis">
   <div class="kpi"><span>Penghasilan</span><b>${fmt(t.income)}</b><small>per bulan · ${esc(c.household.city)}</small></div>
@@ -51,7 +55,8 @@ export function dashboard(c) {
   </div>
   <div class="card">
     <h2>Rencana vs terpakai</h2>
-    ${hbars(sixBig)}
+    ${hbars(eightBig)}
+    <p class="note">Tabungan ${fmt(tabPlan.planned)} dan Dana tak terduga ${fmt(darAct.actual)} juga dalam rencana — rincian lengkap di halaman Anggaran.</p>
   </div>
 </section>
 <section class="grid3">
@@ -279,6 +284,7 @@ export function reports(c) {
       <tr><td>Total pengeluaran</td><td class="num">${fmt(perCapita)}</td><td class="num">${fmt(nat.total)}</td></tr>
       <tr><td>Makanan</td><td class="num">${fmt(Math.round((food?.actual || 0) / c.household.members))}</td><td class="num">${fmt(nat.food)}</td></tr>
       <tr><td>Perumahan</td><td class="num">${fmt(Math.round((c.actualByCat.find((x) => x.id === 'perumahan')?.actual || 0) / c.household.members))}</td><td class="num">${fmt(424251)}</td></tr>
+      <tr><td>Pakaian</td><td class="num">${fmt(Math.round((c.actualByCat.find((x) => x.id === 'pakaian')?.actual || 0) / c.household.members))}</td><td class="num">${fmt(39908)}</td></tr>
     </tbody></table>
     <p class="note">Pengeluaran per kapita keluarga ini ${pct(perCapita, nat.total)}% dari rata-rata nasional — wajar untuk rumah tangga berpenghasilan UMP Jakarta.</p>
   </div>
@@ -358,7 +364,8 @@ export function calculator(c) {
     <p class="big" id="calc-cut-out">Tabungan bulanan naik dari ${fmt(c.t.saved)} menjadi ${fmt(cut.newSaved)} — tingkat menabung ${cut.newRate}% dari penghasilan.</p>
     <p class="note" id="calc-cut-eta">Dana darurat (${fmt(emergency.saved)} dari ${fmt(emergency.target)}) tercapai ${cut.faster} bulan lebih cepat: ${cut.monthsAfter} bulan lagi, bukan ${cut.monthsNow} bulan.</p>
   </div>
-</section>`;
+</section>
+<p class="note">Semua alat memakai angka keluarga ini — ubah penghasilan di Profil dan semua hasil ikut berubah.</p>`;
 }
 
 export function prices(c) {

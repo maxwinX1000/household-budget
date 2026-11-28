@@ -103,30 +103,33 @@ export function lineChart(points, labels, width = 640, height = 240) {
   return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Grafik garis tabungan per bulan" class="chart">${grid}<path d="${area}" class="area" /><path d="${path}" class="line" fill="none" />${dots}${xlabels}</svg>`;
 }
 
-// Batang horizontal rencana lawan terpakai. Satu baris per kategori memuat
-// dua batang tipis — abu-abu di atas (rencana), warna kategori di bawah
-// (terpakai; koral bila terpakai melewati rencana) — dan hanya SATU label
-// nilai per kategori: "Rp2,7 jt dari Rp2,9 jt", ditaruh di ujung batang
-// yang lebih panjang, di tengah-tengah pasangan batang. Dengan begitu
-// tidak ada lagi dua label yang mendarat di tempat yang sama saat rencana
-// dan terpakai hampir sama besar (kasus Makanan, Perumahan, Transportasi).
-// Lebar viewBox 700 memberi ruang 190 px untuk label gabungan terpanjang.
-export function hbars(rows, width = 700, rowH = 40) {
-  const top = Math.max(...rows.flatMap((r) => [r.planned, r.actual]), 1);
+// Batang horizontal rencana lawan terpakai, rapat (round 4). Satu baris per
+// kategori memuat dua batang tipis — abu-abu di atas untuk rencana, warna
+// kategori di bawah untuk terpakai (koral bila terpakai melewati rencana) —
+// dan hanya SATU label nilai per kategori, "Rp2,7 jt dari Rp2,9 jt", yang
+// duduk di ujung batang yang lebih panjang. Baris 30 px (batang 10 px,
+// jarak 5 px) supaya delapan kategori muat setinggi kartu donat di
+// sebelahnya tanpa huruf mengecil: label tetap 17 px di viewBox, terbaca
+// ~12 px saat tangkapan diperkecil ke 768 px.
+//
+// Lebar kolom label TIDAK tetap: dihitung dari label terpanjang yang
+// masuk, 9,5 px per huruf + 8 px jeda. Label terpanjang di dasbor
+// ("Hiburan & makan di luar", 23 huruf) butuh ~227 px; kolom 150 px
+// di round 4 membuat batang menimpa ujung label panjang. Dengan kolom
+// yang mengukur label, batang selalu mulai setelah teks selesai.
+export function hbars(rows, width = 700, rowH = 30) {
+  const cap = Math.max(...rows.flatMap((r) => [r.planned, r.actual]), 1);
+  const textW = Math.max(150, ...rows.map((r) => Math.ceil(r.label.length * 9.5) + 8));
+  const trackW = width - textW - 190;
   const height = rows.length * rowH + 8;
-  const labelW = 150;
-  const barW = width - labelW - 190;
-  let out = '';
-  rows.forEach((r, i) => {
+  const bars = rows.map((r, i) => {
     const y = 8 + i * rowH;
-    const pw = Math.max(2, (r.planned / top) * barW);
-    const aw = Math.max(2, (r.actual / top) * barW);
+    const planW = Math.max(2, (r.planned / cap) * trackW);
+    const realW = Math.max(2, (r.actual / cap) * trackW);
     const over = r.actual > r.planned;
-    const lx = labelW + Math.max(pw, aw) + 8;
-    out += `<rect x="${labelW}" y="${y + 3}" width="${pw.toFixed(1)}" height="10" rx="3" class="hbar-plan" />`;
-    out += `<rect x="${labelW}" y="${y + 17}" width="${aw.toFixed(1)}" height="10" rx="3" fill="${over ? '#d9552c' : r.color}" />`;
-    out += `<text x="${lx.toFixed(1)}" y="${y + 17}" class="hbar-val"><tspan${over ? ' fill="#d9552c" font-weight="700"' : ''}>${fmtShort(r.actual)}</tspan> dari ${fmtShort(r.planned)}</text>`;
-    out += `<text x="0" y="${y + 17}" class="hbar-label">${esc(r.label)}</text>`;
+    const valX = textW + Math.max(planW, realW) + 8;
+    const tone = over ? '#d9552c' : r.color;
+    return `<rect x="${textW}" y="${y + 2}" width="${planW.toFixed(1)}" height="10" rx="3" class="hbar-plan" /><rect x="${textW}" y="${y + 15}" width="${realW.toFixed(1)}" height="10" rx="3" fill="${tone}" /><text x="${valX.toFixed(1)}" y="${y + 19}" class="hbar-val"><tspan${over ? ' fill="#d9552c" font-weight="700"' : ''}>${fmtShort(r.actual)}</tspan> dari ${fmtShort(r.planned)}</text><text x="0" y="${y + 19}" class="hbar-label">${esc(r.label)}</text>`;
   });
-  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Perbandingan rencana dan terpakai per kategori" class="chart">${out}</svg>`;
+  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Perbandingan rencana dan terpakai per kategori" class="chart">${bars.join('')}</svg>`;
 }

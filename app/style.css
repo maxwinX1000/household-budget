@@ -433,3 +433,69 @@ input[data-plan] {
   .calc-side-form { grid-template-columns: 1fr; }
   .calc-side-form .span2 { grid-column: auto; }
 }
+
+/* Rapat final (round 4). Baris putusan di sampul dasbor, halaman
+   kalkulator yang berakhir rapi, dan layar kecil yang muat formulir +
+   ringkasan + daftar pengeluaran dalam satu tangkapan 390×844. */
+.verdict {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--green);
+  margin: -4px 0 12px;
+}
+
+.kpi {
+  padding: 10px 16px;
+}
+
+.kpis {
+  margin-bottom: 8px;
+}
+
+.dash-charts {
+  margin-bottom: 8px;
+}
+
+main {
+  padding-bottom: 20px;
+}
+
+@media (max-width: 760px) {
+  h1 {
+    font-size: 1.4rem;
+  }
+
+  .lede {
+    margin-bottom: 6px;
+  }
+
+  .card {
+    padding: 14px 16px;
+  }
+
+  .grid2 .card {
+    padding: 10px 12px;
+  }
+
+  .form {
+    gap: 6px;
+  }
+
+  .form label {
+    gap: 2px;
+  }
+
+  .form input,
+  .form select {
+    padding: 6px 9px;
+  }
+
+  .card p {
+    margin-bottom: 8px;
+  }
+
+  .tbl th,
+  .tbl td {
+    padding: 5px 6px;
+  }
+}
