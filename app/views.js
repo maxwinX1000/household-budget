@@ -5,6 +5,8 @@
 import { fmt, fmtShort, donut, legend, lineChart, hbars } from './charts.js';
 import { split503020, monthsToReach, reachLabel, firstYearTotal, whatIfCut, compareText } from './calc.js';
 import { compareWithUmp } from './extra-data.js';
+import { pihpsPrices, pihpsNumeric, pihpsDate } from './food-prices.js';
+import { basketTotals, basketDefaults } from './basket.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
@@ -234,10 +236,21 @@ export function reports(c) {
     Nov: 'Di bawah rata-rata',
   };
   const avgSaved = Math.round(sixRows.reduce((a, m) => a + m.saved, 0) / sixRows.length);
+  const emergency = c.goals.find((g) => g.id === 'darurat') || c.goals[0];
+  const emergencyPct = pct(emergency.saved, emergency.target);
+  const emergencyPctId = String(emergencyPct).replace('.', ',');
+  const emergencyMonths = monthsToReach(emergency.target, emergency.saved, emergency.monthly);
   return `<h1>Laporan &amp; wawasan</h1>
 <section class="grid2">
-  <div class="card"><h2>Rencana vs terpakai</h2>${hbars(c.actualByCat.filter((x) => x.id !== 'tabungan' && x.id !== 'darurat'))}</div>
   <div class="card"><h2>Tabungan 6 bulan terakhir</h2>${lineChart(savings, c.months.map((m) => m.label))}<p class="note">Tabungan bulanan ${fmtShort(Math.min(...savings))}–${fmtShort(Math.max(...savings))}; rata-rata ${fmtShort(savings.reduce((a, b) => a + b, 0) / savings.length)}.</p></div>
+  <div class="card">
+    <h2>Dana darurat</h2>
+    <p class="big">${fmt(emergency.saved)} <span class="muted">dari ${fmt(emergency.target)}</span> · <b>${emergencyPctId}%</b></p>
+    <div class="bar"><span style="width:${emergencyPct}%"></span></div>
+    <p>${esc(emergency.note)} — target dana darurat keluarga ini ${fmt(emergency.target)}.</p>
+    <p>Iuran ${fmt(emergency.monthly)}/bulan — tercapai dalam ${emergencyMonths} bulan, sekitar ${reachLabel(emergencyMonths)}.</p>
+    <p class="note">Menabung ${pct(t.saved, t.income)}% dari penghasilan bulan ini; dana darurat sudah ${emergencyPctId}% dari target.</p>
+  </div>
 </section>
 <section class="grid2">
   <div class="card">
@@ -291,11 +304,10 @@ export function calculator(c) {
   const cutCat = spendCats[0];
   const cut = whatIfCut(income, c.t.saved, 100000, emergency.target, emergency.saved, emergency.monthly);
   return `<h1>Kalkulator anggaran</h1>
-<p class="lede">Tiga alat hitung yang memakai angka keluarga ini. Ubah angkanya — hasilnya ikut berubah langsung, tanpa tombol simpan.</p>
-<section class="card">
+<p class="lede">Tiga alat hitung dengan angka keluarga ini — ubah angkanya, hasilnya ikut berubah.</p>
+<section class="card calc-top">
   <h2>Pembagi 50/30/20</h2>
-  <p>Aturan praktisnya: kebutuhan 50%, keinginan 30%, tabungan 20% dari penghasilan.</p>
-  <label class="calc-row">Penghasilan per bulan (Rp)
+  <label class="calc-row-inline">Penghasilan per bulan (Rp)
     <input id="calc-income" type="number" min="0" step="1000" value="${income}" data-calc="income">
   </label>
   <div class="calc-grid">
@@ -303,47 +315,49 @@ export function calculator(c) {
       <h3>Kebutuhan · 50%</h3>
       <p class="big" id="calc-needs-val">${fmt(split.needs)}</p>
       <div class="bar"><span style="width:50%"></span></div>
-      <p class="note">Makanan, rumah, transportasi, pendidikan, kesehatan, komunikasi.</p>
+      <p class="note">Makanan, rumah, transport, pendidikan.</p>
     </div>
     <div class="calc-box">
       <h3>Keinginan · 30%</h3>
       <p class="big" id="calc-wants-val">${fmt(split.wants)}</p>
       <div class="bar"><span style="width:30%"></span></div>
-      <p class="note">Hiburan, makan di luar, pakaian, dan hal lain yang menyenangkan.</p>
+      <p class="note">Hiburan, makan di luar, pakaian.</p>
     </div>
     <div class="calc-box">
       <h3>Tabungan · 20%</h3>
       <p class="big" id="calc-save-val">${fmt(split.savings)}</p>
       <div class="bar"><span style="width:20%"></span></div>
-      <p class="note">Dana darurat dulu, lalu tujuan lain seperti DP rumah.</p>
+      <p class="note">Dana darurat dulu, lalu tujuan lain.</p>
     </div>
   </div>
   <p class="note" id="calc-compare">${compareText(income, c.t.actual, c.t.saved)}</p>
 </section>
-<section class="card">
-  <h2>Perencana target tabungan</h2>
-  <p>Pilih tujuan, lalu atur target dan iurannya — situs menghitung kapan tercapai.</p>
-  <div class="form inline-form">
-    <label>Tujuan
-      <select id="calc-goal" data-calc="goal">${c.goals.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select>
-    </label>
-    <label>Target (Rp) <input id="calc-target" type="number" min="100000" step="100000" value="${firstGoal.target}" data-calc="target"></label>
-    <label>Iuran/bulan (Rp) <input id="calc-monthly" type="number" min="10000" step="10000" value="${firstGoal.monthly}" data-calc="monthly"></label>
+<section class="grid2 calc-pair">
+  <div class="card calc-side">
+    <h2>Perencana target tabungan</h2>
+    <p>Pilih tujuan, atur target dan iuran — kapan tercapai?</p>
+    <div class="form calc-side-form">
+      <label>Tujuan
+        <select id="calc-goal" data-calc="goal">${c.goals.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select>
+      </label>
+      <label>Target (Rp) <input id="calc-target" type="number" min="100000" step="100000" value="${firstGoal.target}" data-calc="target"></label>
+      <label>Iuran/bulan (Rp) <input id="calc-monthly" type="number" min="10000" step="10000" value="${firstGoal.monthly}" data-calc="monthly"></label>
+    </div>
+    <p class="big" id="calc-plan-out">Tercapai dalam ${planMonths} bulan — sekitar ${reachLabel(planMonths)}.</p>
+    <p class="note" id="calc-plan-year">Dalam 12 bulan pertama terkumpul ${fmt(firstYearTotal(firstGoal.monthly))} lagi; total menjadi ${fmt(firstGoal.saved + firstYearTotal(firstGoal.monthly))} dari target ${fmt(firstGoal.target)}.</p>
   </div>
-  <p class="big" id="calc-plan-out">Tercapai dalam ${planMonths} bulan — sekitar ${reachLabel(planMonths)}.</p>
-  <p class="note" id="calc-plan-year">Dalam 12 bulan pertama terkumpul ${fmt(firstYearTotal(firstGoal.monthly))} lagi; total menjadi ${fmt(firstGoal.saved + firstYearTotal(firstGoal.monthly))} dari target ${fmt(firstGoal.target)}.</p>
-</section>
-<section class="card">
-  <h2>Potong pengeluaran — apa jadinya?</h2>
-  <p>Pilih satu kategori dan pangkas sebagiannya setiap bulan. Lihat apa yang terjadi pada tabungan dan dana darurat.</p>
-  <div class="form inline-form">
-    <label>Kategori
-      <select id="calc-cat" data-calc="cat">${spendCats.map((x) => `<option value="${x.id}">${esc(x.label)} (${fmt(x.actual)})</option>`).join('')}</select>
-    </label>
-    <label>Potong (Rp/bulan) <input id="calc-cut" type="number" min="0" step="10000" value="100000" data-calc="cut"></label>
+  <div class="card calc-side">
+    <h2>Potong pengeluaran — apa jadinya?</h2>
+    <p>Pangkas satu kategori per bulan, lihat efeknya.</p>
+    <div class="form calc-side-form two">
+      <label>Kategori
+        <select id="calc-cat" data-calc="cat">${spendCats.map((x) => `<option value="${x.id}">${esc(x.label)} (${fmtShort(x.actual)})</option>`).join('')}</select>
+      </label>
+      <label>Potong (Rp/bulan) <input id="calc-cut" type="number" min="0" step="10000" value="100000" data-calc="cut"></label>
+    </div>
+    <p class="big" id="calc-cut-out">Tabungan bulanan naik dari ${fmt(c.t.saved)} menjadi ${fmt(cut.newSaved)} — tingkat menabung ${cut.newRate}% dari penghasilan.</p>
+    <p class="note" id="calc-cut-eta">Dana darurat (${fmt(emergency.saved)} dari ${fmt(emergency.target)}) tercapai ${cut.faster} bulan lebih cepat: ${cut.monthsAfter} bulan lagi, bukan ${cut.monthsNow} bulan.</p>
   </div>
-  <p class="big" id="calc-cut-out">Tabungan bulanan naik dari ${fmt(c.t.saved)} menjadi ${fmt(cut.newSaved)} — tingkat menabung ${cut.newRate}% dari penghasilan.</p>
-  <p class="note" id="calc-cut-eta">Dana darurat (${fmt(emergency.saved)} dari ${fmt(emergency.target)}) tercapai ${cut.faster} bulan lebih cepat: ${cut.monthsAfter} bulan lagi, bukan ${cut.monthsNow} bulan.</p>
 </section>`;
 }
 
@@ -368,6 +382,24 @@ export function prices(c) {
     ${b.bpjs.map((x) => `<tr><td>${esc(x.cls)}</td><td class="num">${x.amount ? fmt(x.amount) : '—'}</td><td>${esc(x.note)}</td></tr>`).join('')}
     </tbody></table>
     <p class="note">Sumber: Perpres 64/2020, berlaku 2025. Kelas rawat inap sedang beralih ke Kelas Rawat Inap Standar (KRIS, Perpres 59/2024).</p>
+  </div>
+</section>
+<section class="grid2">
+  <div class="card">
+    <h2>Harga pangan nasional (PIHPS)</h2>
+    <table class="tbl"><thead><tr><th>Komoditas</th><th class="num">Harga</th></tr></thead><tbody>
+    ${pihpsPrices.map((p) => `<tr><td>${esc(p.item)}</td><td class="num">${esc(p.price)}</td></tr>`).join('')}
+    </tbody></table>
+    <p class="note">Sumber: PIHPS Nasional (Bank Indonesia), ${esc(pihpsDate)}. Harga acuan nasional — harga beli rumah tangga ini bisa berbeda sedikit (lihat tabel di atas).</p>
+  </div>
+  <div class="card">
+    <h2>Keranjang belanja mingguan</h2>
+    <p>Ubah jumlahnya — total belanja dihitung langsung dari harga PIHPS di samping.</p>
+    <table class="tbl basket"><thead><tr><th>Komoditas</th><th class="num">Jumlah</th><th class="num">Subtotal</th></tr></thead><tbody>
+    ${pihpsNumeric.map((it) => `<tr><td>${esc(it.item)}</td><td class="num"><input type="number" min="0" step="0.5" value="${basketDefaults[it.id]}" data-basket="${it.id}" aria-label="Jumlah ${esc(it.item)}"> ${esc(it.unit)}</td><td class="num" id="basket-sub-${it.id}">${fmt(Math.round(basketDefaults[it.id] * it.price))}</td></tr>`).join('')}
+    </tbody></table>
+    <p class="big">Per minggu: <b id="basket-week">${fmt(basketTotals(pihpsNumeric, basketDefaults).weekly)}</b></p>
+    <p class="note">Per bulan (×4,33): <b id="basket-month">${fmt(basketTotals(pihpsNumeric, basketDefaults).monthly)}</b> · bandingkan dengan anggaran makanan ${fmt(c.actualByCat.find((x) => x.id === 'makanan')?.planned || 0)} per bulan.</p>
   </div>
 </section>
 <section class="grid2">

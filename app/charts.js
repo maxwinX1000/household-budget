@@ -1,8 +1,13 @@
-// Grafik SVG buatan tangan — tanpa pustaka. Empat bentuk yang dipakai situs:
-// donat (porsi tiap kategori), batang berkelompok (pemasukan lawan
-// pengeluaran), garis (tren tabungan bulanan), dan batang horizontal
-// (rencana lawan terpakai per kategori). Semua angka ditulis langsung pada
-// grafiknya dengan huruf yang cukup besar untuk dibaca di tangkapan layar.
+// Grafik SVG digambar tangan — tanpa pustaka grafik luar. Situs ini memakai
+// empat bentuk: donat untuk porsi tiap kategori, garis untuk tren tabungan
+// enam bulan, batang horizontal untuk rencana lawan terpakai, dan legenda
+// daftar untuk donat. Semua angka ditulis langsung di atas grafik dengan
+// huruf yang masih terbaca saat tangkapan layar diperkecil.
+//
+// Aturan yang dijaga di revisi round 3: tidak ada dua teks yang pernah
+// bertumpuk. Setiap kategori di batang horizontal hanya punya SATU label
+// nilai ("terpakai dari rencana"), dan setiap label titik di grafik garis
+// memakai halo putih supaya garis tren tidak pernah melintasi teksnya.
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -58,6 +63,12 @@ export function legend(slices) {
     .join('')}</ul>`;
 }
 
+// Grafik garis dengan label nilai di tiap titik. Label diberi halo putih
+// (lihat .vlab di style.css) supaya garis tren yang lewat di belakang
+// teks tidak merusak keterbacaan. Bila ruas garis berikutnya menanjak
+// tajam dari titik ini, label digeser ke kiri titik (anchor "end") supaya
+// ruas yang menanjak tidak memotong teks; kalau tidak, label duduk
+// di tengah di atas titik seperti biasa.
 export function lineChart(points, labels, width = 640, height = 240) {
   const top = Math.max(...points, 1);
   const bottom = Math.min(...points, 0);
@@ -74,7 +85,15 @@ export function lineChart(points, labels, width = 640, height = 240) {
   const path = xy.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
   const area = `${path} L ${xy[xy.length - 1][0].toFixed(1)} ${padT + innerH} L ${xy[0][0].toFixed(1)} ${padT + innerH} Z`;
   const dots = xy
-    .map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" class="dot" /><text x="${p[0].toFixed(1)}" y="${(p[1] - 10).toFixed(1)}" text-anchor="middle" class="vlab">${fmtShort(points[i])}</text>`)
+    .map((p, i) => {
+      const climbsNext = i < points.length - 1 && points[i + 1] - points[i] > span * 0.12;
+      // Label tepi tidak boleh keluar dari viewBox: titik pertama rata
+      // kiri, titik terakhir rata kanan; titik tengah yang ruas
+      // berikutnya menanjak digeser ke kiri titik.
+      const anchor = i === 0 ? 'start' : i === points.length - 1 ? 'end' : climbsNext ? 'end' : 'middle';
+      const lx = i === 0 ? p[0] : i === points.length - 1 ? p[0] : climbsNext ? p[0] - 8 : p[0];
+      return `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" class="dot" /><text x="${lx.toFixed(1)}" y="${(p[1] - 10).toFixed(1)}" text-anchor="${anchor}" class="vlab">${fmtShort(points[i])}</text>`;
+    })
     .join('');
   const xlabels = labels.map((l, i) => `<text x="${xy[i][0].toFixed(1)}" y="${height - 8}" text-anchor="middle" class="axis">${esc(l)}</text>`).join('');
   const grid = [0, 0.5, 1].map((f) => {
@@ -84,20 +103,30 @@ export function lineChart(points, labels, width = 640, height = 240) {
   return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Grafik garis tabungan per bulan" class="chart">${grid}<path d="${area}" class="area" /><path d="${path}" class="line" fill="none" />${dots}${xlabels}</svg>`;
 }
 
-export function hbars(rows, width = 640, rowH = 40) {
+// Batang horizontal rencana lawan terpakai. Satu baris per kategori memuat
+// dua batang tipis — abu-abu di atas (rencana), warna kategori di bawah
+// (terpakai; koral bila terpakai melewati rencana) — dan hanya SATU label
+// nilai per kategori: "Rp2,7 jt dari Rp2,9 jt", ditaruh di ujung batang
+// yang lebih panjang, di tengah-tengah pasangan batang. Dengan begitu
+// tidak ada lagi dua label yang mendarat di tempat yang sama saat rencana
+// dan terpakai hampir sama besar (kasus Makanan, Perumahan, Transportasi).
+// Lebar viewBox 700 memberi ruang 190 px untuk label gabungan terpanjang.
+export function hbars(rows, width = 700, rowH = 40) {
   const top = Math.max(...rows.flatMap((r) => [r.planned, r.actual]), 1);
   const height = rows.length * rowH + 8;
-  const labelW = 160;
-  const barW = width - labelW - 96;
+  const labelW = 150;
+  const barW = width - labelW - 190;
   let out = '';
   rows.forEach((r, i) => {
     const y = 8 + i * rowH;
     const pw = Math.max(2, (r.planned / top) * barW);
     const aw = Math.max(2, (r.actual / top) * barW);
     const over = r.actual > r.planned;
-    out += `<rect x="${labelW}" y="${y}" width="${pw.toFixed(1)}" height="10" rx="3" class="hbar-plan" /><text x="${labelW + pw + 6}" y="${y + 9}" class="hbar-val">${fmtShort(r.planned)}</text>`;
-    out += `<rect x="${labelW}" y="${y + 24}" width="${aw.toFixed(1)}" height="10" rx="3" fill="${over ? '#d9552c' : r.color}" /><text x="${labelW + aw + 6}" y="${y + 33}" class="hbar-val">${fmtShort(r.actual)}</text>`;
-    out += `<text x="0" y="${y + 15}" class="hbar-label">${esc(r.label)}</text>`;
+    const lx = labelW + Math.max(pw, aw) + 8;
+    out += `<rect x="${labelW}" y="${y + 3}" width="${pw.toFixed(1)}" height="10" rx="3" class="hbar-plan" />`;
+    out += `<rect x="${labelW}" y="${y + 17}" width="${aw.toFixed(1)}" height="10" rx="3" fill="${over ? '#d9552c' : r.color}" />`;
+    out += `<text x="${lx.toFixed(1)}" y="${y + 17}" class="hbar-val"><tspan${over ? ' fill="#d9552c" font-weight="700"' : ''}>${fmtShort(r.actual)}</tspan> dari ${fmtShort(r.planned)}</text>`;
+    out += `<text x="0" y="${y + 17}" class="hbar-label">${esc(r.label)}</text>`;
   });
   return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Perbandingan rencana dan terpakai per kategori" class="chart">${out}</svg>`;
 }

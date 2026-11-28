@@ -10,6 +10,8 @@ window.addEventListener('unhandledrejection', (e) => window.__cdpErrors.push('re
 
 import { household, categories, expenses, months, goals, bills, benchmarks, sources } from './data.js';
 import { ump2026, umpSource, compareWithUmp } from './extra-data.js';
+import { pihpsSource, pihpsNumeric } from './food-prices.js';
+import { basketTotals } from './basket.js';
 import { split503020, monthsToReach, reachLabel, firstYearTotal, whatIfCut, compareText } from './calc.js';
 import { fmt } from './charts.js';
 import * as views from './views.js';
@@ -86,7 +88,7 @@ function context() {
     months,
     benchmarks,
     ump2026,
-    sources: [...sources, umpSource],
+    sources: [...sources, umpSource, pihpsSource],
     today: TODAY,
     actualByCat,
     t: { income: store.profile.income, planned, actual, remaining: store.profile.income - actual, saved },
@@ -215,6 +217,41 @@ function refreshUmp() {
   out.textContent = compareWithUmp(ctx.household.income, u.amount, ctx.benchmarks.susenas2026.total).sentence;
 }
 
+// Hitung ulang keranjang belanja mingguan dari jumlah yang sedang tampil
+// di input, tanpa me-render ulang halaman (supaya fokus tidak hilang).
+function refreshBasket() {
+  const weekEl = document.getElementById('basket-week');
+  if (!weekEl) return;
+  const qty = {};
+  document.querySelectorAll('[data-basket]').forEach((el) => {
+    const q = Number(el.value);
+    qty[el.dataset.basket] = Number.isFinite(q) && q > 0 ? q : 0;
+  });
+  const totals = basketTotals(pihpsNumeric, qty);
+  setText('basket-week', fmt(totals.weekly));
+  setText('basket-month', fmt(totals.monthly));
+  pihpsNumeric.forEach((it) => {
+    const q = qty[it.id] || 0;
+    setText('basket-sub-' + it.id, fmt(Math.round(q * it.price)));
+  });
+}
+
+// Tombol ☰ Menu di layar kecil: buka/tutup navigasi satu baris.
+const navToggle = document.getElementById('nav-toggle');
+const mainNav = document.getElementById('main-nav');
+if (navToggle && mainNav) {
+  navToggle.addEventListener('click', () => {
+    const open = mainNav.classList.toggle('open');
+    navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  mainNav.addEventListener('click', (ev) => {
+    if (ev.target.closest('a')) {
+      mainNav.classList.remove('open');
+      navToggle.setAttribute('aria-expanded', 'false');
+    }
+  });
+}
+
 app.addEventListener('submit', (ev) => {
   const form = ev.target.closest('form[data-form]');
   if (!form) return;
@@ -261,6 +298,7 @@ app.addEventListener('submit', (ev) => {
 
 app.addEventListener('input', (ev) => {
   if (ev.target.matches('[data-calc]')) refreshCalculator();
+  if (ev.target.matches('[data-basket]')) refreshBasket();
 });
 
 app.addEventListener('change', (ev) => {

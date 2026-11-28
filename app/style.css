@@ -344,3 +344,92 @@ input[data-plan] {
   .hide-m { display: none; }
   .top nav a { padding: 4px 5px; }
 }
+
+/* Revisi round 3 — halo label grafik garis: garis tren boleh lewat di
+   belakang teks, tapi teksnya tetap terbaca karena halo putih. */
+.vlab {
+  paint-order: stroke;
+  stroke: #fffdf6;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+/* Kalkulator rapat (round 3): dua kartu bawah berdampingan supaya seluruh
+   halaman muat 1280×720 tanpa scroll. */
+.calc-top { padding: 10px 14px; margin-bottom: 10px; }
+.calc-top h2 { margin-bottom: 4px; }
+.calc-top .calc-grid { margin-bottom: 6px; gap: 10px; }
+.calc-top .calc-box { padding: 8px 12px; }
+.calc-top .calc-box h3 { margin-bottom: 2px; }
+.calc-top .calc-box .big { font-size: 1.1rem; margin: 0 0 4px; }
+.calc-top .calc-box .note { margin: 4px 0 0; font-size: 0.82rem; }
+.calc-row-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.calc-row-inline input {
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  width: 220px;
+}
+.calc-pair { margin-bottom: 0; gap: 12px; }
+.calc-side { padding: 10px 14px; }
+.calc-side h2 { margin-bottom: 2px; }
+.calc-side p { margin-bottom: 6px; }
+.calc-side .big { margin-bottom: 4px; font-size: 1.1rem; }
+.calc-side-form { grid-template-columns: 1.2fr 1fr 1fr; gap: 8px; max-width: none; }
+.calc-side-form.two { grid-template-columns: 1.5fr 1fr; }
+.calc-side-form input, .calc-side-form select { padding: 6px 9px; }
+
+/* Keranjang belanja: input jumlah kecil rata kanan di dalam tabel. */
+.tbl.basket input[type="number"] {
+  width: 76px;
+  text-align: right;
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+}
+
+/* Tombol Menu: sembunyi di desktop, muncul di layar kecil. */
+.nav-toggle {
+  display: none;
+  background: transparent;
+  color: #f6f1e6;
+  border: 1px solid rgba(246, 241, 230, 0.6);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  /* Nav HP satu baris (round 3): bar atas hanya berisi merek + tombol
+     Menu; daftar halaman tersembunyi sampai tombol ditekan, lalu turun
+     sebagai kolom penuh — tidak lagi membungkus jadi tiga baris. */
+  .nav-toggle { display: inline-block; }
+  .top nav {
+    display: none;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 6px;
+  }
+  .top nav.open { display: flex; }
+  .top nav a { padding: 8px 10px; }
+  .calc-side-form { grid-template-columns: 1fr; }
+  .calc-side-form .span2 { grid-column: auto; }
+}
